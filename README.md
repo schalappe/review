@@ -21,6 +21,30 @@ cd /path/to/your/checkout
 To install the `review` command on your Cargo path, run `cargo install --path . --locked`
 from this project.
 
+## Update the CLI
+
+On Apple Silicon Macs and x86-64 Linux, use a recent GitHub CLI signed in to
+github.com. The update commands work outside a Git repository.
+
+```sh
+review update --check
+review update
+```
+
+The check reports the latest stable version without downloading a binary.
+An update requires a writable installation directory. It compares the
+download's SHA-256 with GitHub's release metadata, verifies the GitHub
+attestation from this repository's release workflow on `main`, then checks
+the executable's version. It keeps `review.previous` beside `review` and
+replaces the executable atomically. If the asset is still building or
+verification fails, retry later.
+
+For unattended updates, schedule the absolute path to `review` with the
+`update` argument at login or startup and every 15 minutes. Use a user
+LaunchAgent on macOS or a systemd user timer on Linux. Include `gh` and
+`shasum` (macOS) or `sha256sum` (Linux) in the service's PATH. To roll back,
+pause the scheduled updates and move `review.previous` back to `review`.
+
 ## Choose a change
 
 - `review --base origin/main` reviews changes from the common ancestor of
@@ -299,7 +323,10 @@ On each push to `main`, [Test and release](.github/workflows/release.yml)
 prepares a release PR when needed. It tests the proposed commit, or the pushed
 commit when there is no release. A successful run automatically squashes the
 bot's release PR, tags the merged commit as `vX.Y.Z` and publishes the GitHub
-release. The workflow does not publish to crates.io.
+release. The same workflow then builds the tagged commit for macOS arm64
+and Linux x86-64, attests each binary and attaches it to the release. Retry
+failed binary jobs from that workflow run if either asset is missing. The
+workflow does not publish to crates.io.
 
 If tests fail, push a correction to `main`. To retry after a transient failure,
 run **Test and release** on `main` from the Actions tab. The workflow uses

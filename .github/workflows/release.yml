@@ -73,6 +73,9 @@ jobs:
 
   publish:
     needs: [prepare, test]
+    outputs:
+      tag: ${{ steps.publish.outputs.tag_name }}
+      sha: ${{ steps.publish.outputs.sha }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -99,3 +102,45 @@ jobs:
       - name: Confirm publication
         if: needs.prepare.outputs.pr && steps.publish.outputs.release_created != 'true'
         run: exit 1
+
+  binaries:
+    needs: publish
+    if: needs.publish.outputs.tag
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    env:
+      TAG: ${{ needs.publish.outputs.tag }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/tags/${{ needs.publish.outputs.tag }}
+          persist-credentials: false
+      - name: Build and verify the tagged executable
+        env:
+          RELEASE_SHA: ${{ needs.publish.outputs.sha }}
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+        run: |
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          rustup target add "$TARGET"
+          cargo build --release --locked --target "$TARGET"
+          cp "target/$TARGET/release/review" "review-$TARGET"
+          test "$(./review-"$TARGET" --version)" = "review ${TAG#v}"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: review-${{ matrix.target }}
+      - name: Attach the attested binary to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "review-$TARGET" --repo "$GITHUB_REPOSITORY"

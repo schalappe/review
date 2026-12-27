@@ -3,19 +3,34 @@ mod context;
 mod git;
 mod github;
 mod review;
+mod update;
 
 use anyhow::Result;
-use clap::{ArgGroup, Parser};
+use clap::{ArgGroup, Parser, Subcommand};
 use review::Report;
 use std::process::ExitCode;
+
+#[derive(Subcommand)]
+enum Command {
+    /// Install the latest stable release from GitHub.
+    Update {
+        /// Check for a newer version without installing it.
+        #[arg(long)]
+        check: bool,
+    },
+}
 
 #[derive(Parser)]
 #[command(
     version,
+    args_conflicts_with_subcommands = true,
+    subcommand_negates_reqs = true,
     about = "Review a committed Git change with Codex, without publishing anything."
 )]
 #[command(group(ArgGroup::new("source").required(true).args(["base", "pr"])))]
 struct Args {
+    #[command(subcommand)]
+    command: Option<Command>,
     /// Compare against the common ancestor with this Git revision.
     #[arg(long)]
     base: Option<String>,
@@ -79,6 +94,15 @@ fn main() -> ExitCode {
         }
         Err(error) => error.exit(),
     };
+    if let Some(Command::Update { check }) = args.command {
+        return match update::run(check) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("review update: {error:#}");
+                ExitCode::from(2)
+            }
+        };
+    }
     match run(&args) {
         Ok(report) => {
             if args.json {
