@@ -269,8 +269,8 @@ impl<'a> Contracts<'a> {
         let mut marked = BTreeSet::new();
         for line in block {
             let line = line.replace("``", "`");
-            for pair in line.split('`').skip(1).collect::<Vec<_>>().chunks_exact(2) {
-                let token = pair[0];
+            let mut parts = line.split('`').skip(1);
+            while let (Some(token), Some(_)) = (parts.next(), parts.next()) {
                 if let Some((ty, field)) = token.split_once('.')
                     && self
                         .fields
