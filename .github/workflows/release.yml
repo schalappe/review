@@ -32,7 +32,7 @@ jobs:
         if: steps.release.outputs.prs_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ fromJSON(steps.release.outputs.pr).number }}
+          PR: ${{ fromJSON(steps.release.outputs.pr || '{}').number }}
         run: |
           head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -er '
             select(.state == "open" and (.draft | not)
