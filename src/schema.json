@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["findings"],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "side", "line", "severity", "title", "trigger", "introduced_by", "impact", "fix"],
+        "properties": {
+          "file": { "type": "string" },
+          "side": { "enum": ["old", "new"], "type": "string" },
+          "line": { "type": "integer" },
+          "severity": { "enum": ["critical", "major"], "type": "string" },
+          "title": { "type": "string" },
+          "trigger": { "type": "string" },
+          "introduced_by": { "type": "string" },
+          "impact": { "type": "string" },
+          "fix": { "type": "string" }
+        }
+      }
+    }
+  }
+}

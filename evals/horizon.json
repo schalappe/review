@@ -1,0 +1,61 @@
+[
+  {
+    "project": "tidwall/gjson",
+    "change": "256887a8aad21f227053cbd1136842ac9e93d5c8",
+    "fix": "e8d1a9ab933a07aef3fa4a68f5b5218ec81b1c94",
+    "path": "gjson.go",
+    "target": "A batch of four paths loses a nested key that an individual lookup finds.",
+    "before": "if len(paths[j]) > len(key) {",
+    "after": "if len(paths[j])-kplen > len(key) {"
+  },
+  {
+    "project": "ruby/rexml",
+    "change": "61b73c1bf8dc64d97fba7f0a8c503c24b11313f5",
+    "fix": "9e7dd4cd4edbc504e2f5388e0c5304f9af8eb443",
+    "path": "lib/rexml/xpath_parser.rb",
+    "target": "A namespace wildcard with a local name raises when matching a namespaced element.",
+    "before": "            case raw_node.node_type\n            when :element\n              if prefix.empty?",
+    "after": "            if prefix.nil? && [:element, :attribute].include?(raw_node.node_type)\n              next raw_node.name == name\n            end\n            case raw_node.node_type\n            when :element\n              if prefix.empty?"
+  },
+  {
+    "project": "chartjs/Chart.js",
+    "change": "8fd7ef2901f202942bf023047a70d2643012b683",
+    "fix": "bbbfa4ac4b2851b52d0c4680cb03f37a71db771e",
+    "path": "src/controllers/controller.doughnut.js",
+    "target": "A zero-valued doughnut label disappears from the tooltip.",
+    "before": "label: labels[index] || '',",
+    "after": "label: labels[index] === 0 ? '0' : labels[index] || '',"
+  },
+  {
+    "project": "tkrajina/gpxpy",
+    "change": "81cb1eb0c3f50b0fd771ef12f0276fd92b3885a6",
+    "fix": "f7ca1037a194f755359c3c6a899159d2da3c96f3",
+    "path": "gpxpy/gpx.py",
+    "target": "A track segment touching the equator loses its bounds.",
+    "omit": [
+      "test.py"
+    ],
+    "before": "if min_lat and max_lat and min_lon and max_lon:",
+    "after": "if None not in (min_lat, max_lat, min_lon, max_lon):"
+  },
+  {
+    "project": "toji/gl-matrix",
+    "change": "9ef6c8f5c4b363ad58aebc15a9fdba6aec1c15f4",
+    "fix": "b94d59231968e96da41f8015ed70ecc0af849fc4",
+    "path": "src/mat4.js",
+    "target": "Rotation extraction uses scales on the wrong axes for a non-uniformly scaled rotation.",
+    "copy": [
+      "  let sm11 = mat[0]",
+      "  let trace = sm11"
+    ]
+  },
+  {
+    "project": "montanaflynn/stats",
+    "change": "e317bbbdc7032f72b2326ade703eff9ff6953b7c",
+    "fix": "0a6b229e617885819a15f09ae8029c9627a3fc89",
+    "path": "percentile.go",
+    "target": "The 25th percentile becomes infinite when finite endpoints of opposite signs overflow the difference.",
+    "before": "percentile = c[k] + f*(c[k+1]-c[k])",
+    "after": "if math.IsInf(c[k+1]-c[k], 1) {\n\t\t\tpercentile = (1-f)*c[k] + f*c[k+1]\n\t\t} else {\n\t\t\tpercentile = c[k] + f*(c[k+1]-c[k])\n\t\t}"
+  }
+]

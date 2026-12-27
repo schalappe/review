@@ -1,0 +1,243 @@
+[
+  {
+    "project": "pydata/xarray",
+    "change": "7e4b43b55dc8b39f7ba90b10ec278b309280faca",
+    "fix": "b0d45d48efa67314ef3d60d44aace003b19ee04a",
+    "lines": 3,
+    "target": "Descending multi-key sort ranks secondary missingness above the primary key",
+    "path": "xarray/core/dataset.py"
+  },
+  {
+    "project": "pydata/xarray",
+    "change": "21153ede5adc1f76f752e37c646f2cf6bf220a7a",
+    "fix": "1086c613bc90f72149b71ea9b2009b58e52e84f6",
+    "lines": 3,
+    "target": "Empty reverse slice of a lazy array returns elements",
+    "path": "xarray/core/indexing.py"
+  },
+  {
+    "project": "pydata/xarray",
+    "change": "819c63708617f47cc271229a45a753dbe43c0451",
+    "fix": "4def7482a901902fceee9c234ed8fac3a15ab1a3",
+    "lines": 1,
+    "target": "Replacing a file while a reader is open causes a second open to return stale HDF5 data",
+    "path": "xarray/backends/file_manager.py"
+  },
+  {
+    "project": "pydata/xarray",
+    "change": "f20eb7a63876d4a96316042e168213d1eff3a7a7",
+    "fix": "516ec07ef222a25d488339e43b6815db7aec3756",
+    "lines": 3,
+    "target": "Whole days stored as nanoseconds no longer serialize to netCDF3",
+    "path": "xarray/coding/times.py"
+  },
+  {
+    "project": "pydata/xarray",
+    "change": "9b54b44aa0068ec2e1a4a5195e19c7ae08447bed",
+    "fix": "811a8b76e4a836d0224b8adbc9192eb9a7b18be5",
+    "lines": 1,
+    "target": "Grouped arithmetic with all labels present mutates the right operand’s scalar coordinate",
+    "path": "xarray/core/groupby.py"
+  },
+  {
+    "project": "vega/vega-lite",
+    "change": "c785de55325319514b08a756191407e7d173ef9a",
+    "fix": "e7f55118e7c149c42436c800d053423cdd10bb1a",
+    "lines": 3,
+    "target": "Nearest tooltip reads a discrete value from the wrapper instead of the nested datum",
+    "path": "src/compile/mark/encode/tooltip.ts"
+  },
+  {
+    "project": "vega/vega-lite",
+    "change": "19deddc52a101c1f7281a6fc6f5cf88bbef05336",
+    "fix": "ab44401c40cee6b120fece9c9ea23b89db8babc2",
+    "lines": 1,
+    "target": "Normalized stack overrides an explicit axis format",
+    "path": "src/compile/format.ts"
+  },
+  {
+    "project": "vega/vega-lite",
+    "change": "85e5cc84799824aab883cae52d9ccb10b73430ba",
+    "fix": "8b3b30b352ce0e50fe5422cd4d24323a5a5ec9b4",
+    "lines": 3,
+    "target": "A regression transform with an extent is misclassified as an extent transform",
+    "path": "src/transform.ts"
+  },
+  {
+    "project": "vega/vega-lite",
+    "change": "51f6902ef93e51270f0870403c060ab2e5632860",
+    "fix": "da22e8cfb896bbbda538b86e5073236832f277ba",
+    "lines": 1,
+    "target": "invalid=null skips the fallback for a non-path mark on a continuous scale without zero",
+    "path": "src/compile/mark/encode/valueref.ts"
+  },
+  {
+    "project": "vega/vega-lite",
+    "change": "da27612572d676447a2e50be9b0ff3612aefe3bc",
+    "fix": "6b043589b3bdc0ef840729c71e025f57ebaaaa1b",
+    "lines": 3,
+    "target": "A custom default numeric formatter is applied to non-quantitative legends",
+    "path": "src/compile/legend/encode.ts"
+  },
+  {
+    "project": "RustAudio/rodio",
+    "change": "939dc7db4884cc1cf6555a1517aa7d6b5f1bbcd9",
+    "fix": "d582a710ce49ba2d9f39351cd18543afe19992bb",
+    "lines": 3,
+    "target": "Stereo source queued mid-frame remains pending forever",
+    "path": "src/mixer.rs"
+  },
+  {
+    "project": "RustAudio/rodio",
+    "change": "dcc2e7a3540316d683ac6818d39c28484a87edbb",
+    "fix": "8b2432425aabdde1b81729c0430d9318bea5e109",
+    "lines": 3,
+    "target": "Multichannel WAV duration ignores channel count",
+    "path": "src/decoder/wav.rs"
+  },
+  {
+    "project": "RustAudio/rodio",
+    "change": "e6424ffd0afbbdd9e1cafebac1352e73ec245522",
+    "fix": "f2cac6eaaead1ee017f7eb82b4f0c6bc14039ae3",
+    "lines": 3,
+    "target": "Partially emitted frame with zero lower bound underflows size_hint",
+    "path": "src/conversions/channels.rs"
+  },
+  {
+    "project": "RustAudio/rodio",
+    "change": "d89514dc428526fbade79969e1ba90433abc784d",
+    "fix": "3ac5c5c9d35eb3f8011afd8c7a0d732e6ade222e",
+    "lines": 3,
+    "target": "High-pass dither mixes per-channel noise history",
+    "path": "src/source/dither.rs",
+    "omit_test_hunk": true
+  },
+  {
+    "project": "RustAudio/rodio",
+    "change": "e1108abe7185a1c104f7b1f8f8e4cd5b927aa902",
+    "fix": "0e6d5a1da2d75d462f145dcd4ad54d5821599deb",
+    "lines": 3,
+    "target": "A rate or channel change retroactively distorts elapsed playback position",
+    "path": "src/source/position.rs"
+  },
+  {
+    "project": "locationtech/jts",
+    "change": "96e76995c9b61fd5f47bec0c509beb2ed394e818",
+    "fix": "8a32df4401ab2c61ee2f601cb3a84ecaf7946554",
+    "lines": 3,
+    "target": "WKT POINT M loses its measure on the default reader",
+    "path": "modules/core/src/main/java/org/locationtech/jts/io/WKTReader.java"
+  },
+  {
+    "project": "locationtech/jts",
+    "change": "89bfbabf8852f9bd631225644ef0d2734e092ae8",
+    "fix": "f144fa78e1b7b5147daaa8b67cb86ec4308534e8",
+    "lines": 3,
+    "target": "Open line buffer simplification removes the last segment",
+    "path": "modules/core/src/main/java/org/locationtech/jts/operation/buffer/BufferInputLineSimplifier.java"
+  },
+  {
+    "project": "locationtech/jts",
+    "change": "0cabed9c34b55939b9e9be317b11c94ed2ed13e4",
+    "fix": "1296749982b0231cc1d0694d2470f143c8ba20fb",
+    "lines": 3,
+    "target": "Depth ordering compares a Y bound to an X bound",
+    "path": "modules/core/src/main/java/org/locationtech/jts/operation/buffer/SubgraphDepthLocater.java"
+  },
+  {
+    "project": "locationtech/jts",
+    "change": "e98dcac2d6a014003bda29ccb4d9d29bf62cd38f",
+    "fix": "c1ec472ccee85e40069871fc4ee01906d1447908",
+    "lines": 3,
+    "target": "Relating a line to an empty area invents intersection matrix entries",
+    "path": "modules/core/src/main/java/org/locationtech/jts/operation/relateng/TopologyComputer.java"
+  },
+  {
+    "project": "locationtech/jts",
+    "change": "7d9bf9fac4c30f7f5419cbd99848dce08bd63318",
+    "fix": "917e1da98e1301ae6b794ddb94fd7c99a7358960",
+    "lines": 3,
+    "target": "Simplification checks a removed vertex and allows a topology-changing jump",
+    "path": "modules/core/src/main/java/org/locationtech/jts/simplify/TaggedLineString.java"
+  },
+  {
+    "project": "jqlang/jq",
+    "change": "97602456e32487d5fe5f7ecff3a0fddee8882d87",
+    "fix": "4d05dc55a374c076d6d3837a09246a4f4cc694c3",
+    "lines": 3,
+    "target": "Joining an empty array returns null instead of the empty string",
+    "path": "builtin.c"
+  },
+  {
+    "project": "jqlang/jq",
+    "change": "6306ac89667cf35f47ddc40aa0630546c57e387f",
+    "fix": "88b45771bdfc3cc9e286d0bd55c653aaab885172",
+    "lines": 3,
+    "target": "Positive fractional string repetition below one returns null",
+    "path": "src/builtin.c"
+  },
+  {
+    "project": "jqlang/jq",
+    "change": "1f1e619f4e1478598aca56115948eb14d484b9fe",
+    "fix": "169457328db1c2788b01b79e7739851647a78274",
+    "lines": 0,
+    "target": "Trimming an empty suffix clears the entire string",
+    "path": "src/builtin.jq"
+  },
+  {
+    "project": "jqlang/jq",
+    "change": "ce0e788ce28c675808a6bc9a34f8db1199cd7cef",
+    "fix": "23f17c33b99de21bf0391a44586dd79299f7f815",
+    "lines": 3,
+    "target": "Without decNumber tonumber accepts the empty string as zero",
+    "path": "src/builtin.c"
+  },
+  {
+    "project": "jqlang/jq",
+    "change": "6ce3bdf3829fc15030e084119535b059f4f09e74",
+    "fix": "afa23a53cde43cbd7d6e5d91ae759e342d518de6",
+    "lines": 3,
+    "target": "Unary negation of a decimal zero literal loses its sign",
+    "path": "src/jv.c"
+  },
+  {
+    "project": "open-telemetry/opentelemetry-go",
+    "change": "64416533d5cc340a8cc53d98084604758283af09",
+    "fix": "1a3f2c22332ebe0131dd8f9d380e41ffbd9e48cc",
+    "lines": 1,
+    "target": "Reentrant error formatting during RecordError deadlocks on the span lock",
+    "path": "sdk/trace/span.go"
+  },
+  {
+    "project": "open-telemetry/opentelemetry-go",
+    "change": "c8e38975211772c2b4a578724c43ca53e9e7a811",
+    "fix": "972c03c9dd2bf0de22789791d3f5fb047a7c49d0",
+    "lines": 3,
+    "target": "Integer sum above 2^53 loses precision in a float conversion",
+    "path": "sdk/metric/internal/aggregate/atomic.go"
+  },
+  {
+    "project": "open-telemetry/opentelemetry-go",
+    "change": "90c75c4b66348cf98a7c32124f4537eeb1d61c7d",
+    "fix": "1802033e485e69fccbe9d272d27d41d85bb1bff1",
+    "lines": 3,
+    "target": "Failed exports lack error.type on duration when the span counter is disabled",
+    "path": "exporters/stdout/stdouttrace/internal/observ/instrumentation.go"
+  },
+  {
+    "project": "open-telemetry/opentelemetry-go",
+    "change": "68d2f72614a0fa12d9415c15191d2312f727c959",
+    "fix": "206ac291d0199b145079cfaa8207812dd64c5f7f",
+    "lines": 3,
+    "target": "Concurrent last-value collection observes a spurious zero before initialization",
+    "path": "sdk/metric/internal/aggregate/lastvalue.go"
+  },
+  {
+    "project": "open-telemetry/opentelemetry-go",
+    "change": "a8665644e1be70f2dd1c455391d59fa23fe3b074",
+    "fix": "0231f02f5940cadbdce4af2a6672da1a8f96da98",
+    "lines": 3,
+    "target": "Redirect replays an uncompressed body with gzip headers",
+    "path": "exporters/otlp/otlpmetric/otlpmetrichttp/client.go"
+  }
+]

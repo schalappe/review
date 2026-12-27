@@ -1,0 +1,73 @@
+[
+  {
+    "project": "more-itertools/more-itertools",
+    "change": "9b2f584333716a1e3b6b545e82f76ab1568b3094",
+    "fix": "a59ba81be87f92e6b75067837da1e21d8f5dd15e",
+    "independent": "25c42bc6a007e633523796a0ef095956dc2ee393",
+    "paths": [
+      "more_itertools"
+    ],
+    "probe": "from more_itertools import SequenceView;print(list(SequenceView(range(5))[1:4]))",
+    "independent_probe": "from more_itertools import locate;print(list(locate([0,2,0,3],window_size=1)))"
+  },
+  {
+    "project": "Python-Markdown/markdown",
+    "change": "f9253495f5d9919f2fdd5e147832b5fc21330f65",
+    "fix": "c4386475a6b6daea43b7d7717add4271adc9a3c1",
+    "independent": "6c359afebabad18c6c4cc54b92f3c9787f2b19cc",
+    "paths": [
+      "markdown"
+    ],
+    "probe": "import markdown;s='<table>\\n<!--[if mso]>-->\\n<td>foo</td>\\n<!--<!endif]-->\\n<td>bar</td>\\n</table>';print(repr(markdown.markdown(s)))",
+    "independent_probe": "import markdown;print(markdown.markdown('```{.py linenums=true guess_lang=false}\\nx\\n```',extensions=['markdown.extensions.fenced_code','markdown.extensions.attr_list'],output_format='html'))"
+  },
+  {
+    "project": "moment/luxon",
+    "change": "e1d9886e478167593217d6621f9a79bc958e89d6",
+    "fix": "8a798d11be628373a5f7742391162950e5b222be",
+    "independent": "0123c6c1c180c7d8c880ce8809d7905d194c5638",
+    "paths": [
+      "src"
+    ],
+    "probe": "import {Duration} from './src/luxon.js';console.log(Duration.fromObject({minutes:-30}).toFormat('h:mm',{signMode:'negativeLargestOnly'}))",
+    "independent_probe": "import {DateTime} from './src/luxon.js';console.log(DateTime.fromISO('2016-00-01').isValid)"
+  },
+  {
+    "project": "gka/chroma.js",
+    "change": "f5e743259f5e14e51d9b834c3e47a999a95a768f",
+    "fix": "39ec527350b07974354808db25011555f21c7940",
+    "independent": "a2d0405d19456ca9938814b5cea25b4c5d211729",
+    "paths": [
+      "index.js",
+      "src",
+      "package.json"
+    ],
+    "probe": "import chroma from './index.js';chroma.setLabWhitePoint('d50');console.log(chroma('#7654cd').oklab().map(x=>x.toFixed(4)))",
+    "independent_probe": "import chroma from './index.js';console.log(chroma('#ff000080').alpha())"
+  },
+  {
+    "project": "geopy/geopy",
+    "change": "3479b0c79cff7a68b12b3cf1a5d15e529d2fa114",
+    "fix": "0c9b7e0f59825325b38a78af0356a8a8c4165532",
+    "independent": "2be3e657a996b284ca7a892aed0027ca2f5f5f3e",
+    "paths": [
+      "geopy"
+    ],
+    "probe": "from geopy.point import Point;print(list(Point(12,34,56)[:2]))",
+    "independent_probe": "from geopy.point import Point;print(list(Point('+41.5 +81.0')))"
+  },
+  {
+    "project": "jquast/wcwidth",
+    "change": "04d6d90ca4a7c3aef1a5a156b277ac9da79abb3a",
+    "fix": "4c914039ba6c70ea2508420b591e3319683d5185",
+    "independent": "f22d4652897824fc2fbabdc11181d233f8445ace",
+    "paths": [
+      "wcwidth"
+    ],
+    "probe": "from wcwidth import wcswidth;print(wcswidth('界',4))",
+    "independent_probe": "from wcwidth import iter_graphemes;print(list(iter_graphemes('\\n🇺🇸')))",
+    "omit": [
+      "wcwidth/table_zero.py"
+    ]
+  }
+]

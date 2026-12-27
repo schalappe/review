@@ -1,0 +1,63 @@
+[
+  {
+    "project": "spf13/pflag",
+    "change": "d77ebfaebd65f3d860d1351b6b4b01827e54e8e5",
+    "fix": "9b206e1fe31fb67a821f2bc9212c9f7592717480",
+    "path": "flag.go",
+    "before": "&& !isNoOptBoolValue(flag.Value))) {",
+    "after": "&& !isNoOptBoolValue(flag.Value) && flag.Value.Type() != \"count\")) {",
+    "target": "A count shorthand consumes a positional argument instead of incrementing."
+  },
+  {
+    "project": "rust-itertools/itertools",
+    "change": "ce2701e091f14e7e59351e552c442381dab33c78",
+    "fix": "e800c65c16b5c25fcb2d309a067261a79c955c29",
+    "path": "src/flatten_ok.rs",
+    "target": "After next_back, a gap in a resumable outer iterator makes fold lose a later item compared with repeated next.",
+    "copy": [
+      "    fn fold<B",
+      "\n    }"
+    ]
+  },
+  {
+    "project": "apache/commons-lang",
+    "change": "7c19a1ff4c217f03c0be62baf1169d689f566825",
+    "fix": "18e692478dcf91fdceb9b9fdca7c61a1111d63aa",
+    "path": "src/main/java/org/apache/commons/lang3/CharEncoding.java",
+    "target": "Replacing literal charset names with calls breaks Java constant-expression use.",
+    "copy": [
+      "    public static final String ISO_8859_1",
+      "\n\n    /**\n     * <p>Returns whether"
+    ]
+  },
+  {
+    "project": "fmtlib/fmt",
+    "change": "ac8dfd841f746f69a28ffc3e455aa4b0f4c37e9f",
+    "fix": "b17d5c4f5d5c7dd9a0f5518f3a45e398098b2026",
+    "path": "include/fmt/format.h",
+    "before": "group != groups.cend() && num_digits > *group",
+    "after": "group != groups.cend() && n > *group",
+    "target": "Grouping uses the original digit count instead of remaining digits and inserts an extra separator at an exact group boundary."
+  },
+  {
+    "project": "jashkenas/underscore",
+    "change": "297b8299221519cc64755e9604ba1f9f29aa51a7",
+    "fix": "72173baf348b5d21853aceab632ef92b3c93c911",
+    "path": "underscore.js",
+    "before": "var sample = isArrayLike(obj) ? _.clone(obj) : _.values(obj);",
+    "after": "var sample = _.toArray(obj);",
+    "target": "Sampling an array-like object without slice now throws instead of returning an array.",
+    "fix_paths": [
+      "modules/sample.js"
+    ]
+  },
+  {
+    "project": "pypa/packaging",
+    "change": "1676a10cdad3f6183dc7f738d3a30950c67199a4",
+    "fix": "a33b2941bf334823ab48b059611158d37da5846e",
+    "path": "src/packaging/version.py",
+    "before": "self._key_cache = version._key_cache",
+    "after": "self._key_cache = version._key_cache\n            self._hash_cache = version._hash_cache",
+    "target": "Hashing a trimmed release copied from a Version raises AttributeError due to uninitialized cache state."
+  }
+]
