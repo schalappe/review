@@ -1,0 +1,10 @@
+{
+  "bootstrap-sha": "d0807ff9e56e3a75d9a72decb7e0d6f709dc6848",
+  "always-update": true,
+  "include-component-in-tag": false,
+  "packages": {
+    ".": {
+      "release-type": "rust"
+    }
+  }
+}

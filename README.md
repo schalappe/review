@@ -281,3 +281,27 @@ for Codex and GitHub. They run without network access or model calls.
 
 See [evaluation](evals/README.md) for controlled cross-project checks and
 private historical comparisons. Python is only used by the evaluation scripts.
+
+## Releases
+
+Use Conventional Commits for the commits that land on `main`, including squash
+titles. [Release Please](https://github.com/googleapis/release-please) chooses
+the highest version bump since the last release.
+
+| Commit | Example starting at `0.1.0` |
+| --- | --- |
+| `fix: handle an empty diff` | `0.1.1` |
+| `feat: add a report format` | `0.2.0` |
+| `feat!: change the JSON schema` or a `BREAKING CHANGE:` footer | `1.0.0` |
+| `docs:`, `chore:`, `ci:`, `test:` or `refactor:` alone | No release |
+
+On each push to `main`, [Test and release](.github/workflows/release.yml)
+prepares a release PR when needed. It tests the proposed commit, or the pushed
+commit when there is no release. A successful run automatically squashes the
+bot's release PR, tags the merged commit as `vX.Y.Z` and publishes the GitHub
+release. The workflow does not publish to crates.io.
+
+If tests fail, push a correction to `main`. To retry after a transient failure,
+run **Test and release** on `main` from the Actions tab. The workflow uses
+GitHub's built-in token and requires permission for Actions to create pull
+requests.

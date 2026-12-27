@@ -1,0 +1,101 @@
+name: Test and release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      pr: ${{ steps.candidate.outputs.pr }}
+      head: ${{ steps.candidate.outputs.head }}
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc
+        id: release
+        with:
+          skip-github-release: true
+      - name: Identify the release candidate
+        id: candidate
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ fromJSON(steps.release.outputs.pr).number }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -er '
+            select(.state == "open" and (.draft | not)
+              and .user.login == "github-actions[bot]"
+              and .head.repo.full_name == env.GITHUB_REPOSITORY
+              and .head.ref == "release-please--branches--main--components--review"
+              and .base.ref == "main" and .base.sha == env.GITHUB_SHA
+              and any(.labels[]; .name == "autorelease: pending"))
+            | .head.sha')
+          echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.prepare.outputs.head || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the release diff
+        if: needs.prepare.outputs.pr
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          git diff --exit-code "$GITHUB_SHA" HEAD -- . ':!Cargo.toml' ':!Cargo.lock' ':!CHANGELOG.md' ':!.release-please-manifest.json'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - run: cargo test --locked
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: python -B -m unittest discover -s evals
+      - name: Check the CLI version
+        run: |
+          version=$(jq -er '.["."]' .release-please-manifest.json)
+          test "$(target/debug/review --version)" = "review $version"
+
+  publish:
+    needs: [prepare, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Squash the tested release PR
+        if: needs.prepare.outputs.pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.prepare.outputs.pr }}
+          HEAD_SHA: ${{ needs.prepare.outputs.head }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e '
+            .base.ref == "main" and .base.sha == env.GITHUB_SHA
+            and .head.sha == env.HEAD_SHA and .state == "open" and (.draft | not)
+            and any(.labels[]; .name == "autorelease: pending")'
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" \
+            -f sha="$HEAD_SHA" -f merge_method=squash | jq -e '.merged'
+      - name: Tag and publish the merged release
+        id: publish
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc
+        with:
+          skip-github-pull-request: true
+      - name: Confirm publication
+        if: needs.prepare.outputs.pr && steps.publish.outputs.release_created != 'true'
+        run: exit 1
