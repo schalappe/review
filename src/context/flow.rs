@@ -10,6 +10,7 @@ struct Link {
     assertion: Option<Excerpt>,
 }
 
+/// Trace changed values to producers, assertions and local dispatch conditions.
 #[derive(Default)]
 pub(super) struct Flow<'a> {
     pub local: BTreeSet<&'a str>,
@@ -49,10 +50,12 @@ fn invokes(line: &str, op: &str, local: bool) -> bool {
 }
 
 impl<'a> Flow<'a> {
+    /// Check whether there are any local files or terms to trace.
     pub fn is_empty(&self) -> bool {
         self.local.is_empty() && self.terms.is_empty()
     }
 
+    /// Record operations and field references associated with additions in this hunk.
     pub fn collect(&mut self, file: &'a str, hunk: &'a str) {
         let header = hunk.lines().next().unwrap_or_default();
         let edits = hunk
@@ -123,6 +126,7 @@ impl<'a> Flow<'a> {
         }
     }
 
+    /// Search a head file for callers, writers and assertions linked to the edits.
     pub fn visit(&mut self, file: &str, source: &str, names: &BTreeSet<&str>, patch: Option<&str>) {
         if let Some(patch) = patch {
             if self.local_context.is_empty() && self.local.contains(file) {
@@ -202,6 +206,7 @@ impl<'a> Flow<'a> {
         }
     }
 
+    /// Prefer a producer with a matching assertion and include the local calling context.
     pub fn select(self) -> impl Iterator<Item = Excerpt> {
         let link = self
             .fields

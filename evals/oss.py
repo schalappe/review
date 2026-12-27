@@ -13,13 +13,55 @@ import subprocess
 import sys
 import tarfile
 from tempfile import TemporaryDirectory
+from typing import Literal, TypedDict
 
-from replay import environment, git
+from replay import Report, environment, git
+
+Side = Literal["change", "control"]
+
+
+class Revision(TypedDict):
+    """A single comparison with the intent from its head commit."""
+
+    base: str
+    head: str
+    intent: str
+
+
+class Pair(TypedDict):
+    """An introduction and a matched control reviewed against the same base."""
+
+    base: str
+    change: str
+    control: str
+    intent: str
+
+
+class Entry(Pair, total=False):
+    """Record upstream provenance and any observations alongside a prepared pair."""
+
+    project: str
+    fix: str
+    control_tree: str
+    observations: dict[str, str]
 
 
 @dataclass(frozen=True)
-class Case:
+class Project:
+    """Identify a GitHub repository by its owner and name."""
+
     project: str
+
+    @property
+    def name(self) -> str:
+        """Return the repository directory name within the cache."""
+        return self.project.split("/")[1]
+
+
+@dataclass(frozen=True)
+class Case(Project):
+    """Pin a regression, its upstream test and the probe outputs on either side."""
+
     change: str
     fix: str
     production: str
@@ -27,10 +69,6 @@ class Case:
     expected: str
     broken: str
     probe: str
-
-    @property
-    def name(self):
-        return self.project.split("/")[1]
 
 
 CASES = (
@@ -128,7 +166,8 @@ func main() {
 )
 
 
-def fixture(cache, root, case):
+def fixture(cache: Path, root: Path, case: Case) -> str:
+    """Apply only the production fix to the original change and return the control commit."""
     repo = cache / case.name
     git(repo, "merge-base", "--is-ancestor", case.change, case.fix)
     paths = (
@@ -171,7 +210,8 @@ def fixture(cache, root, case):
     return control
 
 
-def observe(repo, case, rev, work):
+def observe(repo: Path, case: Case, rev: str, work: Path) -> str:
+    """Run the pinned probe in an exported revision and return its trimmed output."""
     with TemporaryDirectory(dir=work) as tmp:
         path = Path(tmp).resolve()
         archive = git(repo, "archive", "--format=tar", rev)
@@ -214,7 +254,8 @@ def observe(repo, case, rev, work):
         return result.decode().strip()
 
 
-def verify(root, case, control):
+def verify(root: Path, case: Case, control: str) -> dict[str, str]:
+    """Check all five historical and synthetic states against their expected outputs."""
     states = {
         "before": (case.change + "^", case.expected),
         "change": (case.change, case.broken),
@@ -234,8 +275,21 @@ def verify(root, case, control):
     return observations
 
 
-def review(binary, model, root, entry, related, side, out, audit=False):
-    base, head = entry["base"], entry[side]
+def review(
+    binary: Path,
+    model: str,
+    root: Path,
+    entry: Revision | Pair,
+    related: bool,
+    side: Side | Literal["head"],
+    out: Path,
+    audit: bool = False,
+) -> str:
+    """Save a review and return its report stem after checking scope, coverage and status."""
+    base = entry["base"]
+    head = entry.get(side)
+    if not isinstance(head, str):
+        raise KeyError(side)
     args = [
         binary,
         "--base",
@@ -260,7 +314,7 @@ def review(binary, model, root, entry, related, side, out, audit=False):
         timeout=640 * (1 + int(audit) + int(audit and related)),
     )
     out.write_bytes(proc.stdout)
-    report = json.loads(proc.stdout)
+    report: Report = json.loads(proc.stdout)
     paths = (
         git(root, "diff", "--name-only", "--no-renames", base, head)
         .decode()
@@ -283,7 +337,8 @@ def review(binary, model, root, entry, related, side, out, audit=False):
     return out.stem
 
 
-def fetch(cache, case):
+def fetch(cache: Path, case: Project) -> None:
+    """Populate a missing cache entry with a bare clone of the upstream project."""
     repo = cache / case.name
     if not repo.exists():
         cache.mkdir(parents=True, exist_ok=True)
@@ -309,7 +364,8 @@ def fetch(cache, case):
             Path(tmp).rename(repo)
 
 
-def main():
+def main() -> None:
+    """Prepare the selected pairs and optionally verify probes and collect review reports."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=Path("target/oss/repos"))
     parser.add_argument(
@@ -346,8 +402,8 @@ def main():
     if args.run:
         args.out.mkdir(parents=True, exist_ok=False)
     with TemporaryDirectory() as tmp:
-        entries = {}
-        jobs = []
+        entries: dict[str, Entry] = {}
+        jobs: list[tuple[str, Side, bool]] = []
         for case in CASES:
             if args.repeat_change and args.repeat_change != case.name:
                 continue
@@ -356,7 +412,7 @@ def main():
             root = Path(tmp) / case.name
             root.mkdir()
             control = fixture(args.cache, root, case)
-            entry = dict(
+            entry = Entry(
                 project=case.project,
                 base=git(root, "rev-parse", case.change + "^").decode().strip(),
                 change=case.change,
@@ -373,7 +429,9 @@ def main():
                 entry["observations"] = verify(root, case, control)
             entries[case.name] = entry
             print(case.project, entry.get("observations", "prepared"), flush=True)
-            sides = ["change"] * 4 if args.repeat_change else ["change", "control"]
+            sides: list[Side] = (
+                ["change"] * 4 if args.repeat_change else ["change", "control"]
+            )
             if args.audit_findings:
                 jobs.append((case.name, "change", True))
             else:

@@ -9,13 +9,76 @@ import random
 import re
 import subprocess
 from tempfile import TemporaryDirectory
+from typing import Literal, TypedDict
+
+Side = Literal["old", "fix"]
 
 
-def environment():
+class Row(TypedDict):
+    """One historical change, its partition and the evidence for its correction."""
+
+    family: str
+    branch: str
+    split: Literal["train", "holdout"]
+    base: str
+    old: str
+    fix: str
+    path: str
+    test: str
+    blob: str
+    names: list[str]
+    red: int
+    green: int
+
+
+class Source(TypedDict):
+    """Identify a passage supplied to the reviewer."""
+
+    file: str
+    line: int
+    end_line: int
+    origin: str
+
+
+class FileCoverage(TypedDict):
+    """Account for the files reviewed and the reason for each exclusion."""
+
+    reviewed: list[str]
+    excluded: dict[str, str]
+
+
+class Coverage(FileCoverage, total=False):
+    """Include the supporting excerpts when the reviewer received context."""
+
+    context: list[Source]
+
+
+class ReviewResult(TypedDict):
+    """Describe the scope and outcome checked before scoring a review."""
+
+    base: str
+    merge_base: str
+    head: str
+    since: str | None
+    status: Literal["complete", "incomplete"]
+    coverage: Coverage
+    errors: list[str]
+    findings: list[dict[str, object]]
+
+
+class Report(ReviewResult, total=False):
+    """Include claims that still require an executable test after verification."""
+
+    needs_test: list[dict[str, object]]
+
+
+def environment() -> dict[str, str]:
+    """Keep the caller's environment without Git overrides from the working repository."""
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
-def git(repo, *args, data=None):
+def git(repo: Path | str, *args: str, data: bytes | None = None) -> bytes:
+    """Run Git with literal paths and fixed fixture identities and return raw stdout."""
     env = dict(
         environment(),
         GIT_CONFIG_GLOBAL=os.devnull,
@@ -45,9 +108,10 @@ def git(repo, *args, data=None):
     )
 
 
-def validate(repo, rows):
+def validate(repo: Path, rows: list[Row]) -> None:
     """Check all partitions before selecting one. These attestations cannot prove severity."""
-    seen, splits = set(), {}
+    seen: set[str] = set()
+    splits: dict[tuple[str, str], str] = {}
     for row in rows:
         key = row["family"]
         if not re.fullmatch("[0-9a-f]{64}", key) or key in seen:
@@ -88,12 +152,13 @@ def validate(repo, rows):
             raise ValueError(f"Missing or identical patch for {key}")
 
 
-def snapshot(repo, root, row, side):
+def snapshot(repo: Path, root: Path, row: Row, side: Side) -> tuple[str, str]:
     """Expose just one file, with neutral commit messages and no connection to the original repository."""
     git(root, "init", "-q")
     path = row["path"]
-    parent = []
-    for revision in (row["base"], row[side]):
+
+    def commit(revision: str, *parent: str) -> str:
+        """Copy the selected blob into the isolated index and commit the resulting tree."""
         entry = git(repo, "ls-tree", "-z", revision, "--", path)
         if entry:
             mode, _, oid = entry.split(b"\t", 1)[0].decode().split()
@@ -106,15 +171,16 @@ def snapshot(repo, root, row, side):
             )
             git(root, "update-index", "--add", "--cacheinfo", mode, oid, path)
         tree = git(root, "write-tree").decode().strip()
-        commit = (
+        return (
             git(root, "commit-tree", tree, *parent, "-m", "snapshot").decode().strip()
         )
-        if parent:
-            return parent[1], commit
-        parent = ["-p", commit]
+
+    base = commit(row["base"])
+    return base, commit(row[side], "-p", base)
 
 
-def main():
+def main() -> None:
+    """Validate both partitions and optionally compare the builds on the selected split."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", type=Path)
     parser.add_argument("manifest", type=Path)
@@ -136,13 +202,13 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     manifest = args.manifest.read_bytes()
-    rows = [json.loads(line) for line in manifest.splitlines()]
+    rows: list[Row] = [json.loads(line) for line in manifest.splitlines()]
     validate(args.repo, rows)
     engines = {
         "baseline": args.baseline.resolve(),
         "candidate": args.candidate.resolve(),
     }
-    jobs = [
+    jobs: list[tuple[Row, Side, str]] = [
         (row, side, arm)
         for row in rows
         if row["split"] == args.split
@@ -192,7 +258,7 @@ def main():
                 timeout=640,
             )
         (args.out / f"{index}.json").write_bytes(result.stdout)
-        report = json.loads(result.stdout)
+        report: Report = json.loads(result.stdout)
         if (
             report["status"] != "complete"
             or report["errors"]

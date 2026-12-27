@@ -7,15 +7,18 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from field import MANIFEST, capture, fixture
+from field import MANIFEST, FieldCase, ManifestCase, Side, capture, fixture
 from replay import git
 
 
 class FieldTest(unittest.TestCase):
-    def test_pinned_inputs(self):
+    """Check the held-out manifests, isolated controls and paired request replay."""
+
+    def test_pinned_inputs(self) -> None:
+        """Require distinct projects, pinned revisions and one correction strategy per case."""
         projects = set()
         for manifest in (MANIFEST, MANIFEST.with_name("horizon.json")):
-            cases = json.loads(manifest.read_bytes())
+            cases: list[ManifestCase] = json.loads(manifest.read_bytes())
             self.assertEqual(len(cases), 6)
             for case in cases:
                 self.assertNotIn(case["project"], projects)
@@ -25,14 +28,16 @@ class FieldTest(unittest.TestCase):
                 self.assertTrue(case["target"])
                 self.assertNotEqual("copy" in case, "before" in case)
 
-    def test_control_only_transplants_the_selected_region(self):
+    def test_control_only_transplants_the_selected_region(self) -> None:
+        """Keep unrelated code and tests out of controls, including when paths are omitted."""
         with TemporaryDirectory() as tmp:
             cache = Path(tmp)
             repo = cache / "project"
             repo.mkdir()
             git(repo, "init", "-q")
 
-            def commit(text, subject):
+            def commit(text: str, subject: str) -> str:
+                """Commit the source alongside a test that records the commit subject."""
                 (repo / "src").write_text(text)
                 (repo / "test").write_text(subject)
                 git(repo, "add", "-A")
@@ -42,7 +47,7 @@ class FieldTest(unittest.TestCase):
             base = commit("base", "before")
             change = commit("a [wrong] b", "intent")
             fix = commit("later [correct] code", "future")
-            case = dict(
+            case = FieldCase(
                 project="user/project",
                 path="src",
                 change=change,
@@ -50,11 +55,12 @@ class FieldTest(unittest.TestCase):
                 copy=["[", "]"],
                 fix_paths=["src"],
             )
-            for side, content in [
+            expected_files: list[tuple[Side, str]] = [
                 ("change", "a [wrong] b"),
                 ("control", "a [correct] b"),
                 ("fix", "later [correct] code"),
-            ]:
+            ]
+            for side, content in expected_files:
                 with self.subTest(side=side), TemporaryDirectory() as t:
                     root = Path(t)
                     entry = fixture(cache, root, case, side)
@@ -82,7 +88,8 @@ class FieldTest(unittest.TestCase):
                         git(root, "show", entry["head"] + ":src"), expected
                     )
 
-    def test_replay_removes_only_new_evidence_and_rejects_drift(self):
+    def test_replay_removes_only_new_evidence_and_rejects_drift(self) -> None:
+        """Preserve the recorded request except for evidence and reject a changed input."""
         with TemporaryDirectory() as tmp:
             out = Path(tmp)
             root = out / "bin"

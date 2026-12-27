@@ -24,6 +24,7 @@ fn members(line: &str) -> impl Iterator<Item = (&str, &str)> {
     accesses(line).map(|(receiver, member, _)| (receiver, member))
 }
 
+/// Yield each receiver, member name and the text following that member.
 pub(super) fn accesses(line: &str) -> impl Iterator<Item = (&str, &str, &str)> {
     line.match_indices('.').filter_map(|(i, _)| {
         let receiver = last(line[..i].trim_end_matches('?'));
@@ -42,6 +43,7 @@ struct References<'a> {
     keys: BTreeSet<&'a str>,
 }
 
+/// Match edited references to field declarations, messages and written guidance.
 #[derive(Default)]
 pub(super) struct Contracts<'a> {
     fields: BTreeMap<&'a str, BTreeSet<&'a str>>,
@@ -105,6 +107,7 @@ impl<'a> Contracts<'a> {
         self.groups.push(group);
     }
 
+    /// Look for a declaration or passage that connects references collected from the patch.
     pub fn visit(&mut self, path: &str, source: &str, names: &BTreeSet<&str>) {
         let field = names.iter().any(|name| self.fields.contains_key(name));
         let prose = names.intersection(&self.terms).take(2).count() == 2;
@@ -315,6 +318,7 @@ impl<'a> Contracts<'a> {
         })
     }
 
+    /// Prefer field declarations and inheritance over messages and guides.
     pub fn select(mut self) -> impl Iterator<Item = Excerpt> {
         self.matches.sort_by_key(|e| match e.contract_hint {
             Some(ContractHint::Field | ContractHint::Inheritance) => 0,

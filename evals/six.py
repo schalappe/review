@@ -8,9 +8,9 @@ import os
 from pathlib import Path
 import random
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
+from typing import TypedDict
 
-from oss import fetch, review
+from oss import Pair, Project, Side, fetch, review
 from replay import git
 
 MANIFEST = Path(__file__).with_suffix(".json")
@@ -18,13 +18,44 @@ MODEL = "gpt-6.3-astra"
 FROZEN = "635672027420133c19c6d11b2e59ae02ef30ee9700c4b3290218a6145faad1e1"
 
 
-def prepare(repo, root, case):
+class Patch(TypedDict):
+    """Locate a production repair and specify how much diff context to retain."""
+
+    change: str
+    fix: str
+    path: str
+    lines: int
+
+
+class Case(Patch, total=False):
+    """Allow a repair to exclude a test embedded in the production file."""
+
+    omit_test_hunk: bool
+
+
+class ManifestCase(Case):
+    """Associate a patch with its upstream repository and expected diagnosis."""
+
+    project: str
+    target: str
+
+
+class Entry(Pair):
+    """Track both tree IDs so a replay can verify the prepared inputs."""
+
+    tree: str
+    corrected: str
+
+
+def prepare(repo: Path, root: Path, case: Case) -> Entry:
+    """Construct two sibling commits differing only by the selected production repair."""
     root.mkdir()
     git(root, "init", "-q")
     objects = git(repo, "rev-parse", "--path-format=absolute", "--git-path", "objects")
     (root / ".git/objects/info/alternates").write_bytes(objects)
 
-    def value(*args):
+    def value(*args: str) -> str:
+        """Read a text result from Git in the disposable repository."""
         return git(root, *args).decode().strip()
 
     change, fix, path = case["change"], case["fix"], case["path"]
@@ -36,7 +67,8 @@ def prepare(repo, root, case):
     else:
         git(root, "read-tree", change)
 
-    def snapshot():
+    def snapshot() -> tuple[str, str]:
+        """Commit the current index against the shared base and return both object IDs."""
         tree = value("write-tree")
         return value("commit-tree", tree, "-p", base, "-m", "candidate"), tree
 
@@ -68,7 +100,7 @@ def prepare(repo, root, case):
     for head in [original, control]:
         if path not in value("diff", "--name-only", base, head).splitlines():
             raise ValueError("Unchanged target " + path)
-    return dict(
+    return Entry(
         base=base,
         change=original,
         control=control,
@@ -78,7 +110,7 @@ def prepare(repo, root, case):
     )
 
 
-def omit_compiled(root, entry):
+def omit_compiled(root: Path, entry: Entry) -> Entry:
     """Retry a Vega-Lite pair without unchanged renderings, preserving both diffs."""
     reduced = entry.copy()
     for key in ("base", "change", "control"):
@@ -98,7 +130,8 @@ def omit_compiled(root, entry):
     return reduced
 
 
-def main():
+def main() -> None:
+    """Prepare the requested pairs and optionally review them with the frozen binary."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=Path("target/six"))
     parser.add_argument("--binary", type=Path, default=Path("target/six/frozen"))
@@ -114,7 +147,7 @@ def main():
     )
     args = parser.parse_args()
     os.umask(0o077)
-    cases = json.loads(MANIFEST.read_text())
+    cases: list[ManifestCase] = json.loads(MANIFEST.read_text())
     if args.pair is not None and not 1 <= args.pair <= len(cases):
         parser.error("Unknown pair")
     if args.omit_compiled and (
@@ -122,17 +155,19 @@ def main():
     ):
         parser.error("--omit-compiled requires a Vega-Lite --pair")
     with TemporaryDirectory() as tmp:
-        entries = {}
+        entries: dict[int, Entry] = {}
         for i, case in enumerate(cases, 1):
             if args.pair and i != args.pair:
                 continue
-            name = case["project"].split("/")[1]
+            project = Project(case["project"])
             if args.fetch:
-                fetch(args.cache, SimpleNamespace(name=name, project=case["project"]))
-            entries[i] = prepare(args.cache / name, Path(tmp) / str(i), case)
+                fetch(args.cache, project)
+            entries[i] = prepare(args.cache / project.name, Path(tmp) / str(i), case)
             if args.omit_compiled:
                 entries[i] = omit_compiled(Path(tmp) / str(i), entries[i])
-        jobs = [(i, s) for i in entries for s in ("change", "control")]
+        jobs: list[tuple[int, Side]] = [
+            (i, s) for i in entries for s in ("change", "control")
+        ]
         random.Random(20261227).shuffle(jobs)
         print(len(jobs), "reviews prepared", flush=True)
         if not args.run:

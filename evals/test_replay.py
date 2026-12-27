@@ -5,17 +5,34 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from replay import git, snapshot, validate
+from replay import Row, git, snapshot, validate
 
 
 class ReplayTest(unittest.TestCase):
-    def setUp(self):
+    """Check evidence validation, partition separation and isolated snapshots."""
+
+    def setUp(self) -> None:
+        """Create a three-commit history with a regression test and a private review guide."""
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo = Path(tmp.name)
         git(self.repo, "init", "-q")
         test = b"def test_contract(): pass"
-        row = dict(
+        revisions: dict[str, str] = {}
+        path = "product [1].py"
+        test_path = "test_product.py"
+        for side in ("base", "old", "fix"):
+            (self.repo / path).write_text(side)
+            if side == "fix":
+                (self.repo / test_path).write_bytes(test)
+                (self.repo / "REVIEW.md").write_text("The answer")
+            git(self.repo, "add", "-A")
+            git(self.repo, "commit", "-qm", "Diagnosis")
+            revisions[side] = git(self.repo, "rev-parse", "HEAD").decode().strip()
+        self.row = Row(
+            base=revisions["base"],
+            old=revisions["old"],
+            fix=revisions["fix"],
             family="a" * 64,
             split="train",
             branch="work",
@@ -23,20 +40,12 @@ class ReplayTest(unittest.TestCase):
             green=2,
             names=["test_contract"],
             blob=hashlib.sha256(test).hexdigest(),
-            path="product [1].py",
-            test="test_product.py",
+            path=path,
+            test=test_path,
         )
-        for side in ("base", "old", "fix"):
-            (self.repo / row["path"]).write_text(side)
-            if side == "fix":
-                (self.repo / row["test"]).write_bytes(test)
-                (self.repo / "REVIEW.md").write_text("The answer")
-            git(self.repo, "add", "-A")
-            git(self.repo, "commit", "-qm", "Diagnosis")
-            row[side] = git(self.repo, "rev-parse", "HEAD").decode().strip()
-        self.row = row
 
-    def test_isolated_pairs_share_only_the_base(self):
+    def test_isolated_pairs_share_only_the_base(self) -> None:
+        """Expose only the target file and neutral commit messages in each snapshot."""
         validate(self.repo, [self.row])
         for side in ("old", "fix"):
             with TemporaryDirectory() as tmp:
@@ -52,34 +61,40 @@ class ReplayTest(unittest.TestCase):
                     git(tmp, "log", "--format=%s", head), b"snapshot\nsnapshot\n"
                 )
 
-    def test_invalid_evidence_cannot_enter_either_partition(self):
-        for change in (
-            dict(red=1),
-            dict(green=1),
-            dict(blob="0" * 64),
-            dict(names=["other"]),
-        ):
+    def test_invalid_evidence_cannot_enter_either_partition(self) -> None:
+        """Reject insufficient observations, altered test bytes or unknown test names."""
+        invalid: dict[str, Row] = {
+            "red": {**self.row, "red": 1},
+            "green": {**self.row, "green": 1},
+            "blob": {**self.row, "blob": "0" * 64},
+            "names": {**self.row, "names": ["other"]},
+        }
+        for field, row in invalid.items():
             with (
-                self.subTest(change=change),
+                self.subTest(field=field),
                 self.assertRaisesRegex(ValueError, "test evidence"),
             ):
-                validate(self.repo, [self.row | change])
+                validate(self.repo, [row])
 
-    def test_leakage_across_partitions_is_rejected(self):
-        other = self.row | dict(
-            family="b" * 64,
-            split="holdout",
-            branch="other",
-            old="1" * 40,
-            fix="2" * 40,
-            path="other.py",
-        )
+    def test_leakage_across_partitions_is_rejected(self) -> None:
+        """Reject any branch, path or reviewed revision shared between partitions."""
+        other: Row = {
+            **self.row,
+            "family": "b" * 64,
+            "split": "holdout",
+            "branch": "other",
+            "old": "1" * 40,
+            "fix": "2" * 40,
+            "path": "other.py",
+        }
         for field in ("path", "branch", "old", "fix"):
+            overlapping = other.copy()
+            overlapping[field] = self.row[field]
             with (
                 self.subTest(field=field),
                 self.assertRaisesRegex(ValueError, "overlap"),
             ):
-                validate(self.repo, [self.row, other | {field: self.row[field]}])
+                validate(self.repo, [self.row, overlapping])
 
 
 if __name__ == "__main__":

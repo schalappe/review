@@ -10,36 +10,65 @@ import random
 from shlex import quote
 import shutil
 from tempfile import TemporaryDirectory
+from typing import Literal
 
-from oss import review
+from oss import Revision, review
 from replay import git
 from six import MODEL
-from unseen import prepare
+from unseen import History, prepare
 
 MANIFEST = Path(__file__).with_suffix(".json")
+Side = Literal["change", "control", "fix"]
 
 
-def correction(repo, case):
+class Target(History):
+    """Select the production file in which to construct the control."""
+
+    project: str
+    path: str
+
+
+class FieldCase(Target, total=False):
+    """Use either a delimited region or a literal replacement, optionally limiting fix paths."""
+
+    copy: list[str]
+    before: str
+    after: str
+    fix_paths: list[str]
+
+
+class ManifestCase(FieldCase):
+    """Record the behavior to diagnose alongside the revisions used for review."""
+
+    target: str
+
+
+def correction(repo: Path, case: FieldCase) -> bytes:
+    """Replace exactly one region of the original file with the selected correction."""
     path = case["path"]
     original = git(repo, "show", f"{case['change']}:{path}")
     if "copy" in case:
         start, stop = (x.encode() for x in case["copy"])
 
-        def region(source):
+        def region(source: bytes) -> bytes:
+            """Include both boundary markers in the selected bytes."""
             a = source.index(start)
             b = source.index(stop, a)
             return source[a : b + len(stop)]
 
         before = region(original)
         after = region(git(repo, "show", f"{case['fix']}:{path}"))
-    else:
+    elif "before" in case and "after" in case:
         before, after = case["before"].encode(), case["after"].encode()
+    else:
+        raise ValueError(f"Missing correction for {path}")
     if original.count(before) != 1 or before == after:
         raise ValueError(f"Unmatched control for {path}")
     return original.replace(before, after)
 
 
-def fixture(cache, root, case, side):
+def fixture(cache: Path, root: Path, case: FieldCase, side: Side) -> Revision:
+    """Build the introduction, its matched control or the requested upstream repair."""
     repo = cache / case["project"].split("/")[1]
     git(repo, "merge-base", "--is-ancestor", case["change"], case["fix"])
     entry = prepare(repo, root, case, "fix" if side == "fix" else "change")
@@ -80,7 +109,7 @@ def fixture(cache, root, case, side):
     return entry
 
 
-def capture(root, binary, out, replay=False):
+def capture(root: Path, binary: Path, out: Path, replay: bool = False) -> Path:
     """Record each stage or reproduce a final request with just the evidence removed."""
     codex = shutil.which("codex")
     if not codex:
@@ -129,7 +158,8 @@ cp answer "$d/$stage.json"
     return wrapper
 
 
-def main():
+def main() -> None:
+    """Prepare shuffled comparisons and optionally replay final requests without evidence."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=MANIFEST)
     parser.add_argument("--cache", type=Path, default=Path("target/field"))
@@ -139,8 +169,10 @@ def main():
     )
     args = parser.parse_args()
     os.umask(0o077)
-    cases = json.loads(args.manifest.read_bytes())
-    jobs = [(i, s) for i in range(len(cases)) for s in ("change", "control", "fix")]
+    cases: list[ManifestCase] = json.loads(args.manifest.read_bytes())
+    jobs: list[tuple[int, Side]] = [
+        (i, s) for i in range(len(cases)) for s in ("change", "control", "fix")
+    ]
     random.Random(2707).shuffle(jobs)
     binary = args.binary.resolve()
     if args.run:
@@ -153,7 +185,8 @@ def main():
         )
         (args.run / "plan.json").write_text(json.dumps(plan, indent=2))
 
-    def run(j):
+    def run(j: int) -> str:
+        """Prepare one tree and pair any final lookup with a replay omitting its evidence."""
         i, side = jobs[j]
         case = cases[i]
         with TemporaryDirectory() as tmp:

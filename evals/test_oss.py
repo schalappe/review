@@ -11,7 +11,10 @@ from replay import git
 
 
 class ControlTest(unittest.TestCase):
-    def setUp(self):
+    """Exercise control preparation and probe checks on synthetic history."""
+
+    def setUp(self) -> None:
+        """Create a repair preceded by an unrelated edit that must stay out of the control."""
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.cache = Path(tmp.name)
@@ -21,7 +24,8 @@ class ControlTest(unittest.TestCase):
         self.root = self.cache / "review"
         self.root.mkdir()
 
-        def snapshot(files):
+        def snapshot(files: dict[str, str]) -> str:
+            """Commit the supplied files and return the new revision ID."""
             for name, text in files.items():
                 (repo / name).write_text(text + "\n")
             git(repo, "add", "-A")
@@ -38,7 +42,8 @@ class ControlTest(unittest.TestCase):
             "local/demo", change, fix, "reader", "test", "works", "fails", ""
         )
 
-    def test_control_keeps_original_tree_except_for_the_repair(self):
+    def test_control_keeps_original_tree_except_for_the_repair(self) -> None:
+        """Preserve the original companion file and test when applying the production fix."""
         control = fixture(self.cache, self.root, self.case)
         for file, text in (
             ("reader", "corrected"),
@@ -53,11 +58,13 @@ class ControlTest(unittest.TestCase):
             b"reader\ntest\nwriter\n",
         )
 
-    def test_fix_must_touch_upstream_test(self):
+    def test_fix_must_touch_upstream_test(self) -> None:
+        """Reject an upstream correction without its promised regression test."""
         with self.assertRaisesRegex(ValueError, "missing upstream"):
             fixture(self.cache, self.root, replace(self.case, test="no-test"))
 
-    def test_a_passing_upstream_fix_does_not_validate_a_broken_control(self):
+    def test_a_passing_upstream_fix_does_not_validate_a_broken_control(self) -> None:
+        """Check the synthetic control independently of the upstream repair."""
         with patch(
             "oss.observe", side_effect=["works", "fails", "fails", "works", "fails"]
         ):

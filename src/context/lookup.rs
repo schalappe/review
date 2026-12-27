@@ -5,6 +5,7 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
+/// A file and symbol proposed for lookup during verification.
 #[derive(Deserialize, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Request {
@@ -16,6 +17,7 @@ fn separator(c: char) -> bool {
     !c.is_alphanumeric() && c != '_'
 }
 
+/// Names and head lines already shown to the reviewer.
 #[derive(Default)]
 pub struct Visible<'a> {
     head: BTreeMap<&'a str, BTreeSet<&'a str>>,
@@ -23,6 +25,7 @@ pub struct Visible<'a> {
 }
 
 impl<'a> Visible<'a> {
+    /// Index names from both sides of the diff and retain only head lines for duplicate detection.
     pub fn from_input(data: &'a serde_json::Value) -> Self {
         let mut visible = Self::default();
         for (file, patch) in data["patches"].as_object().into_iter().flatten() {
@@ -55,6 +58,7 @@ impl<'a> Visible<'a> {
         visible
     }
 
+    /// Require a plausible identifier and a file or symbol already present in the input.
     pub fn accepts(&self, request: &Request) -> bool {
         let name = request.symbol.as_str();
         (2..=80).contains(&name.len())
@@ -158,6 +162,7 @@ fn dependencies(file: &str, lines: &[&str], i: usize, primary: &Excerpt) -> Vec<
         .collect()
 }
 
+/// A candidate definition and the local callees selected to explain it.
 pub struct Match {
     pub primary: Excerpt,
     pub callees: Vec<Excerpt>,

@@ -3,6 +3,7 @@ use std::fs::{self, File};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+/// Run one ephemeral Codex request and read the answer from its temporary directory.
 pub fn run(prompt: &str, model: Option<&str>, schema: &str) -> Result<String> {
     let dir = tempfile::tempdir()?;
     let path = |name| dir.path().join(name);

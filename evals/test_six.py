@@ -7,12 +7,15 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from replay import git
-from six import MANIFEST, omit_compiled, prepare
+from six import MANIFEST, Case, ManifestCase, omit_compiled, prepare
 
 
 class CampaignTest(unittest.TestCase):
-    def test_six_projects_with_five_distinct_changes_each(self):
-        cases = json.loads(MANIFEST.read_text())
+    """Check the frozen campaign and the optional reduction of generated files."""
+
+    def test_six_projects_with_five_distinct_changes_each(self) -> None:
+        """Require thirty unique introductions evenly distributed across six repositories."""
+        cases: list[ManifestCase] = json.loads(MANIFEST.read_text())
         self.assertEqual(len({case["change"] for case in cases}), 30)
         self.assertEqual(
             sorted(Counter(case["project"] for case in cases).values()), [5] * 6
@@ -21,13 +24,15 @@ class CampaignTest(unittest.TestCase):
             for field in ("change", "fix"):
                 self.assertRegex(case[field], "^[a-f0-9]{40}$")
 
-    def test_replay_preserves_both_diffs_and_excludes_later_evidence(self):
+    def test_replay_preserves_both_diffs_and_excludes_later_evidence(self) -> None:
+        """Keep both review diffs intact while excluding later tests and compiled examples."""
         with TemporaryDirectory() as tmp:
             repo = Path(tmp) / "vega-lite"
             repo.mkdir()
             git(repo, "init", "-q")
 
-            def snapshot(files):
+            def snapshot(files: dict[str, str]) -> str:
+                """Commit the supplied files and return the new revision ID."""
                 for name, text in files.items():
                     path = repo / name
                     path.parent.mkdir(parents=True, exist_ok=True)
@@ -47,7 +52,7 @@ class CampaignTest(unittest.TestCase):
             fix = snapshot({"src/a": "fixed", "test/a": "later test"})
             root = Path(tmp) / "tree"
             entry = prepare(
-                repo, root, dict(change=change, fix=fix, path="src/a", lines=3)
+                repo, root, Case(change=change, fix=fix, path="src/a", lines=3)
             )
             reduced = omit_compiled(root, entry)
             for side, value in (("change", "broken"), ("control", "fixed")):

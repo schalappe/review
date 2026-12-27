@@ -53,6 +53,7 @@ fn common_ancestor(a: &str, b: &str) -> Result<String> {
     Ok(output.trim().to_owned())
 }
 
+/// Resolved revisions for a review, including the common ancestor used for repository guidance.
 #[derive(Serialize)]
 pub struct Scope {
     pub base: String,
@@ -62,6 +63,7 @@ pub struct Scope {
 }
 
 impl Scope {
+    /// Resolve commit IDs and check that any previous review lies between the merge base and head.
     pub fn resolve(base: &str, head: &str, since: Option<&str>) -> Result<Self> {
         let base = revision(base)?;
         let head = revision(head)?;
@@ -112,6 +114,7 @@ impl Scope {
         Ok(String::from_utf8(bytes).ok())
     }
 
+    /// Read REVIEW.md at the merge base so the patch cannot change its own review instructions.
     pub fn guide(&self) -> Result<String> {
         let entry = String::from_utf8(git(&[
             "ls-tree",
@@ -147,6 +150,7 @@ impl Scope {
         git(&args)
     }
 
+    /// List changed paths, including exclusions and changes to existing file modes.
     pub fn changes(&self) -> Result<Vec<Change>> {
         let raw = String::from_utf8(self.diff(&["--raw", "-z", "--"])?)?;
         let mut fields = raw.split_terminator('\0');
@@ -178,6 +182,7 @@ impl Scope {
         Ok(changes)
     }
 
+    /// Return the unified diff for one literal path with eight lines of surrounding context.
     pub fn patch(&self, path: &str) -> Result<Vec<u8>> {
         self.diff(&[
             "--unified=8",
@@ -194,6 +199,7 @@ const TREE_LIMIT: usize = 8 * 1024 * 1024;
 const FILE_LIMIT: usize = 4096;
 const BYTE_LIMIT: usize = 32 * 1024 * 1024;
 
+/// Record the work performed by a context search and the limit that stopped it, if any.
 #[derive(Default, Serialize)]
 pub struct Search {
     pub files: usize,
@@ -397,6 +403,7 @@ impl Scope {
     }
 }
 
+/// A changed path and the metadata needed to decide whether to review its patch.
 pub struct Change {
     pub path: String,
     pub excluded: Option<&'static str>,

@@ -10,6 +10,7 @@ struct Fields<'a> {
     changed_write: bool,
 }
 
+/// Find alternate implementations, initializers and methods that share state with an edit.
 #[derive(Default)]
 pub(super) struct Peers<'a> {
     state: BTreeMap<&'a str, Vec<Fields<'a>>>,
@@ -21,6 +22,7 @@ pub(super) struct Peers<'a> {
     defaults: BTreeMap<(String, String, String), Vec<Excerpt>>,
 }
 
+/// Skip long lines and common comment prefixes when scanning for code.
 pub(super) fn code_line(line: &str) -> bool {
     let code = line.trim_start();
     line.len() <= 3200
@@ -34,11 +36,13 @@ fn assignment(tail: &str) -> Option<&str> {
     (!rhs.starts_with(['=', '>'])).then(|| rhs.trim_start())
 }
 
+/// Split a numbered addition into its head line number and source text.
 pub(super) fn added(line: &str) -> Option<(usize, &str)> {
     let (n, code) = line.strip_prefix('+')?.split_once(' ')?;
     Some((n.parse().ok()?, code))
 }
 
+/// Read the half-open range of head line numbers from a unified diff header.
 pub(super) fn hunk_range(line: &str) -> Option<std::ops::Range<usize>> {
     let range = line
         .strip_prefix("@@ ")?
@@ -60,6 +64,7 @@ fn quoted(text: &str) -> Option<&str> {
     (3..=80).contains(&end).then_some(&s[..end])
 }
 
+/// Read a leading identifier within the symbol length limit.
 pub(super) fn name(s: &str) -> Option<&str> {
     let id = s
         .trim_start()
@@ -100,6 +105,7 @@ fn contract(line: &str) -> Option<Implementation<'_>> {
     })
 }
 
+/// Extract a method name from a supported declaration.
 pub(super) fn method(line: &str) -> Option<&str> {
     let (prefix, _) = line.split_once('(')?;
     let prefix = prefix.trim();
@@ -119,16 +125,19 @@ pub(super) fn method(line: &str) -> Option<&str> {
 }
 
 impl<'a> Peers<'a> {
+    /// Check whether any state or search terms remain to match.
     pub fn is_empty(&self) -> bool {
         self.state.is_empty() && self.terms.is_empty()
     }
 
+    /// Check whether the changed file itself may contain relevant peer code.
     pub fn needs_file(&self, file: &str) -> bool {
         self.state.contains_key(file)
             || self.operations.iter().any(|(path, _, _)| *path == file)
             || self.variants.iter().any(|(path, _, _)| *path == file)
     }
 
+    /// Group field accesses by routine and record variants and implementations from the hunk.
     pub fn collect(&mut self, file: &'a str, hunk: &'a str) {
         let mut groups = BTreeMap::<_, Fields>::new();
         let mut owner = None;
@@ -199,6 +208,7 @@ impl<'a> Peers<'a> {
         }
     }
 
+    /// Find peer code in the head file while accounting for lines covered by its patch.
     pub fn visit(&mut self, file: &str, source: &str, names: &BTreeSet<&str>, patch: Option<&str>) {
         if patch.is_none() && self.terms.is_disjoint(names) {
             return;
@@ -376,6 +386,7 @@ impl<'a> Peers<'a> {
         }
     }
 
+    /// Interleave evidence groups so a single kind of match cannot take all the first slots.
     pub fn select(self) -> impl Iterator<Item = Vec<Excerpt>> {
         let mut defaults: Vec<_> = self.defaults.into_values().collect();
         defaults.sort_by_key(|pair| std::cmp::Reverse(pair.len()));
@@ -470,6 +481,7 @@ fn shared(lines: &[&str], state: &[Fields]) -> Option<(usize, ContractHint)> {
     best
 }
 
+/// Build a bounded passage beginning at the selected source line.
 pub(super) fn excerpt(
     file: &str,
     lines: &[&str],

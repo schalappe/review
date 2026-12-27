@@ -9,6 +9,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
+/// Describe how an excerpt may constrain the behavior of the edited code.
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ContractHint {
@@ -26,6 +27,7 @@ pub(crate) enum ContractHint {
     Assertion,
 }
 
+/// A passage from the head revision with its one-based starting line.
 #[derive(Serialize)]
 pub struct Excerpt {
     pub file: String,

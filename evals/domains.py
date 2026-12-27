@@ -11,12 +11,17 @@ import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from typing import Literal
 
-from replay import environment, git
+from replay import Report, environment, git
+
+Variant = Literal["dependent", "independent"]
 
 
 @dataclass(frozen=True)
 class Case:
+    """Pair a patch with two consumers, only one of which should change its output."""
+
     name: str
     target: str
     before: str
@@ -120,7 +125,8 @@ puts preview(3)
 )
 
 
-def observe(root, case):
+def observe(root: Path, case: Case) -> str:
+    """Run the fixture and return its visible output as text."""
     if case.target.endswith(".sql"):
         db = sqlite3.connect(":memory:")
         try:
@@ -138,7 +144,8 @@ def observe(root, case):
     )
 
 
-def prepare(root, case, variant):
+def prepare(root: Path, case: Case, variant: Variant) -> bytes:
+    """Check both observations, commit the two states and return the exact patch."""
     git(root, "init", "-q")
     (root / case.consumer).write_text(getattr(case, variant))
     for content, expected in [
@@ -154,7 +161,8 @@ def prepare(root, case, variant):
     return git(root, "diff", "HEAD^", "HEAD")
 
 
-def check_context(case, related, report):
+def check_context(case: Case, related: bool, report: Report) -> None:
+    """Verify that only the contextual review received the expected consumer."""
     expected = []
     if related:
         expected = [(case.consumer, 1, "related")]
@@ -168,7 +176,8 @@ def check_context(case, related, report):
         )
 
 
-def main():
+def main() -> None:
+    """Verify identical patches for each pair before optionally running model calls."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--run",
@@ -181,10 +190,10 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     with TemporaryDirectory() as tmp:
-        jobs = []
+        jobs: list[tuple[Case, Variant, bool]] = []
         for case in CASES:
             patches = set()
-            for variant in ["dependent", "independent"]:
+            for variant in ("dependent", "independent"):
                 root = Path(tmp) / case.name / variant
                 root.mkdir(parents=True)
                 patches.add(prepare(root, case, variant))
@@ -199,10 +208,11 @@ def main():
             parser.error("--run requires --model and --out")
         random.Random(42).shuffle(jobs)
         binary = args.binary.resolve()
+        intent = "Preserve the visible results of the existing application."
         plan = dict(
             binary=hashlib.sha256(binary.read_bytes()).hexdigest(),
             model=args.model,
-            intent="Preserve the visible results of the existing application.",
+            intent=intent,
             jobs=[(c.name, v, r) for c, v, r in jobs],
         )
         args.out.mkdir(parents=True, exist_ok=False)
@@ -217,7 +227,7 @@ def main():
                     "HEAD^",
                     "--json",
                     "--intent",
-                    plan["intent"],
+                    intent,
                     "--model",
                     args.model,
                     *options,
@@ -228,7 +238,7 @@ def main():
                 timeout=640,
             )
             (args.out / f"{index}.json").write_bytes(proc.stdout)
-            report = json.loads(proc.stdout)
+            report: Report = json.loads(proc.stdout)
             if (
                 report["status"] != "complete"
                 or report["coverage"]["reviewed"] != [case.target]

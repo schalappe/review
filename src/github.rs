@@ -11,6 +11,7 @@ struct PullRequest {
     base_ref_oid: String,
 }
 
+/// Return the PR base and head commit IDs followed by its title and description.
 pub fn resolve(number: u64) -> Result<(String, String, String)> {
     let output = Command::new("gh")
         .args([

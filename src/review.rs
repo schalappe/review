@@ -112,6 +112,7 @@ enum Status {
     Incomplete,
 }
 
+/// The review outcome, including coverage, verification results and recoverable errors.
 #[derive(Serialize)]
 pub struct Report {
     status: Status,
@@ -127,6 +128,7 @@ pub struct Report {
 }
 
 impl Report {
+    /// Return 2 for incomplete reviews, 1 for findings and 0 for a clean review.
     pub fn exit_code(&self) -> ExitCode {
         match self.status {
             Status::Incomplete => ExitCode::from(2),
@@ -135,6 +137,7 @@ impl Report {
         }
     }
 
+    /// Print the human-readable review with coverage and finding locations.
     pub fn print(&self) {
         println!(
             "{} · {} file(s) reviewed · {} finding(s) · {}..{}",
@@ -579,6 +582,7 @@ fn follow_up(
     Ok(())
 }
 
+/// Review eligible patches and optionally verify findings before computing the final status.
 pub fn run(scope: Scope, intent: &str, args: &crate::Args) -> Result<Report> {
     let mut errors = Vec::new();
     let mut excluded = BTreeMap::new();
