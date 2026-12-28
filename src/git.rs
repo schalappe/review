@@ -214,24 +214,63 @@ fn context_path(path: &str) -> bool {
         .any(|p| matches!(p, "" | "." | "..") || sensitive_name(p))
 }
 
-fn generated(path: &str) -> bool {
+/// Return true when a repository-relative path matches a file or directory prefix.
+pub fn matches_prefix(path: &str, pattern: &str) -> bool {
+    let mut normalized = pattern.trim();
+    if normalized.is_empty() {
+        return false;
+    }
+    let mut saw_dot = false;
+    while let Some(rest) = normalized.strip_prefix("./") {
+        saw_dot = true;
+        normalized = rest;
+    }
+    normalized = normalized.trim_end_matches('/');
+    if normalized == "." || (normalized.is_empty() && saw_dot) {
+        return !path.is_empty();
+    }
+    !normalized.is_empty()
+        && (path == normalized
+            || path
+                .strip_prefix(normalized)
+                .is_some_and(|rest| rest.starts_with('/')))
+}
+
+/// Return true for lockfiles and generated schema or client artifacts skipped from diffs by default.
+pub fn generated_artifact(path: &str) -> bool {
     let path = path.to_ascii_lowercase();
-    let mut parts = path.rsplit('/');
-    let name = parts.next().unwrap();
-    parts.any(|dir| {
-        matches!(
-            dir,
-            "compiled" | "generated" | "__generated__" | "node_modules" | ".next"
-        )
-    }) || matches!(
+    let name = path.rsplit('/').next().unwrap_or_default();
+    matches!(
         name,
-        "cargo.lock" | "package-lock.json" | "pnpm-lock.yaml" | "yarn.lock" | "bun.lock"
+        "cargo.lock"
+            | "package-lock.json"
+            | "pnpm-lock.yaml"
+            | "yarn.lock"
+            | "bun.lock"
+            | "openapi.json"
+            | "swagger.json"
+            | "generated.ts"
+            | "generated.tsx"
+            | "generated.js"
+            | "generated.d.ts"
     ) || [
         ".min.js", ".min.css", ".js.map", ".css.map", ".pb.go", ".g.dart",
     ]
     .iter()
     .any(|suffix| name.ends_with(suffix))
         || name.contains(".generated.")
+}
+
+fn generated(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    let mut parts = lower.rsplit('/');
+    let _name = parts.next();
+    parts.any(|dir| {
+        matches!(
+            dir,
+            "compiled" | "generated" | "__generated__" | "node_modules" | ".next"
+        )
+    }) || generated_artifact(path)
 }
 
 /// Drain a bounded pipe concurrently so a stalled Git process can be stopped and reaped.

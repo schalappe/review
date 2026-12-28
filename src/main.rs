@@ -52,6 +52,15 @@ struct Args {
     /// Attach a committed text file from the head by repository-relative path. Repeatable.
     #[arg(long, value_name = "PATH")]
     context: Vec<String>,
+    /// Limit the diff to changed files matching this repository-relative path or directory prefix. Repeatable.
+    #[arg(long, value_name = "PATH")]
+    path: Vec<String>,
+    /// Exclude changed files matching this repository-relative path or directory prefix. Repeatable.
+    #[arg(long, value_name = "PATH")]
+    exclude: Vec<String>,
+    /// Include generated files (lockfiles, openapi.json, generated.*) that are skipped by default.
+    #[arg(long)]
+    include_generated: bool,
     /// Find supporting excerpts outside the patch at the head commit.
     #[arg(long)]
     related: bool,
