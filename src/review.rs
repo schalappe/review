@@ -268,12 +268,12 @@ fn collect_patches(
             skipped.insert(path, "excluded by --exclude".into());
             continue;
         }
-        if !args.include_generated && crate::git::generated_artifact(&path) {
-            skipped.insert(path, "generated file".into());
-            continue;
-        }
         if let Some(reason) = change.excluded {
             excluded.insert(path, reason.into());
+            continue;
+        }
+        if !args.include_generated && crate::git::generated_artifact(&path) {
+            skipped.insert(path, "generated file".into());
             continue;
         }
         let bytes = scope.patch(&path)?;

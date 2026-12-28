@@ -217,10 +217,18 @@ fn context_path(path: &str) -> bool {
 /// Return true when a repository-relative path matches a file or directory prefix.
 pub fn matches_prefix(path: &str, pattern: &str) -> bool {
     let mut normalized = pattern.trim();
+    if normalized.is_empty() {
+        return false;
+    }
+    let mut saw_dot = false;
     while let Some(rest) = normalized.strip_prefix("./") {
+        saw_dot = true;
         normalized = rest;
     }
     normalized = normalized.trim_end_matches('/');
+    if normalized == "." || (normalized.is_empty() && saw_dot) {
+        return !path.is_empty();
+    }
     !normalized.is_empty()
         && (path == normalized
             || path

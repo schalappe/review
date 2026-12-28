@@ -1902,4 +1902,48 @@ fn path_and_exclude_slice_a_multi_directory_diff() {
         without_frontend["coverage"]["skipped"]["frontend/b.ts"],
         "excluded by --exclude"
     );
+
+    let root_path = repo.run(&["--base", "HEAD^", "--path", "./"], 0);
+    assert_eq!(root_path["status"], "complete");
+    assert_eq!(
+        root_path["coverage"]["reviewed"],
+        json!(["backend/a.rs", "frontend/b.ts"])
+    );
+
+    let root_dot = repo.run(&["--base", "HEAD^", "--path", "."], 0);
+    assert_eq!(
+        root_dot["coverage"]["reviewed"],
+        json!(["backend/a.rs", "frontend/b.ts"])
+    );
+
+    let root_exclude = repo.run(&["--base", "HEAD^", "--exclude", "./"], 0);
+    assert_eq!(root_exclude["coverage"]["reviewed"], json!([]));
+    assert_eq!(
+        root_exclude["coverage"]["skipped"]["backend/a.rs"],
+        "excluded by --exclude"
+    );
+}
+
+#[test]
+fn generated_filename_symlink_stays_an_incomplete_exclusion() {
+    let repo = Repo::new();
+    repo.answer(json!([]));
+    fs::create_dir_all(repo.0.path().join("src")).unwrap();
+    fs::create_dir_all(repo.0.path().join("frontend")).unwrap();
+    repo.write("src/app.rs", "fn run() -> u32 { 1 }\n");
+    repo.commit();
+
+    repo.write("src/app.rs", "fn run() -> u32 { 2 }\n");
+    std::os::unix::fs::symlink("../src/app.rs", repo.0.path().join("frontend/openapi.json"))
+        .unwrap();
+    repo.commit();
+
+    let out = repo.run(&["--base", "HEAD^"], 2);
+    assert_eq!(out["status"], "incomplete");
+    assert_eq!(out["coverage"]["reviewed"], json!(["src/app.rs"]));
+    assert_eq!(
+        out["coverage"]["excluded"]["frontend/openapi.json"],
+        "symbolic link"
+    );
+    assert!(out["coverage"].get("skipped").is_none());
 }
