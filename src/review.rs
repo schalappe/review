@@ -103,6 +103,8 @@ struct Coverage {
     context: Vec<Source>,
     reviewed: Vec<String>,
     excluded: BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    skipped: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -204,6 +206,9 @@ impl Report {
         for (path, reason) in &self.coverage.excluded {
             eprintln!("Excluded {path:?}: {reason}");
         }
+        for (path, reason) in &self.coverage.skipped {
+            eprintln!("Skipped {path:?}: {reason}");
+        }
         for error in &self.errors {
             eprintln!("{error}");
         }
@@ -235,7 +240,9 @@ struct Response {
 
 fn collect_patches(
     scope: &Scope,
+    args: &crate::Args,
     excluded: &mut BTreeMap<String, String>,
+    skipped: &mut BTreeMap<String, String>,
     errors: &mut Vec<String>,
 ) -> Result<BTreeMap<String, Patch>> {
     let mut patches = BTreeMap::new();
@@ -244,6 +251,27 @@ fn collect_patches(
     let mut size = 0;
     for change in changes {
         let path = change.path;
+        if !args.path.is_empty()
+            && !args
+                .path
+                .iter()
+                .any(|pattern| crate::git::matches_prefix(&path, pattern))
+        {
+            skipped.insert(path, "outside --path".into());
+            continue;
+        }
+        if args
+            .exclude
+            .iter()
+            .any(|pattern| crate::git::matches_prefix(&path, pattern))
+        {
+            skipped.insert(path, "excluded by --exclude".into());
+            continue;
+        }
+        if !args.include_generated && crate::git::generated_artifact(&path) {
+            skipped.insert(path, "generated file".into());
+            continue;
+        }
         if let Some(reason) = change.excluded {
             excluded.insert(path, reason.into());
             continue;
@@ -252,7 +280,7 @@ fn collect_patches(
         size += bytes.len();
         ensure!(
             size <= MAX_REQUEST_BYTES,
-            "diff exceeds {MAX_REQUEST_BYTES} bytes, no review submitted"
+            "diff exceeds {MAX_REQUEST_BYTES} bytes, no review submitted (use --path or --exclude to review in slices)"
         );
         let Ok(diff) = String::from_utf8(bytes) else {
             excluded.insert(path, "non-UTF-8 content".into());
@@ -286,6 +314,7 @@ fn build_prompt(
     args: &crate::Args,
     patches: &BTreeMap<String, Patch>,
     excluded: &BTreeMap<String, String>,
+    skipped: &BTreeMap<String, String>,
 ) -> Result<(serde_json::Value, Vec<Source>, Option<Search>)> {
     let mut sources = Vec::new();
     let contents: BTreeMap<_, _> = patches
@@ -299,6 +328,7 @@ fn build_prompt(
     let instructions = include_str!("prompt.md");
     let mut skip: BTreeSet<_> = excluded
         .keys()
+        .chain(skipped.keys())
         .map(String::as_str)
         .chain(["REVIEW.md"])
         .collect();
@@ -514,6 +544,7 @@ fn follow_up(
     let skip = coverage
         .excluded
         .keys()
+        .chain(coverage.skipped.keys())
         .map(String::as_str)
         .chain(["REVIEW.md"])
         .collect();
@@ -586,7 +617,8 @@ fn follow_up(
 pub fn run(scope: Scope, intent: &str, args: &crate::Args) -> Result<Report> {
     let mut errors = Vec::new();
     let mut excluded = BTreeMap::new();
-    let patches = collect_patches(&scope, &mut excluded, &mut errors)?;
+    let mut skipped = BTreeMap::new();
+    let patches = collect_patches(&scope, args, &mut excluded, &mut skipped, &mut errors)?;
     let mut findings = Vec::new();
     let mut needs_test = Vec::new();
     let mut refuted = Vec::new();
@@ -596,11 +628,18 @@ pub fn run(scope: Scope, intent: &str, args: &crate::Args) -> Result<Report> {
         context: Vec::new(),
         reviewed: patches.keys().cloned().collect(),
         excluded,
+        skipped,
     };
     if !patches.is_empty() {
         let mut data;
-        (data, coverage.context, coverage.related) =
-            build_prompt(&scope, intent, args, &patches, &coverage.excluded)?;
+        (data, coverage.context, coverage.related) = build_prompt(
+            &scope,
+            intent,
+            args,
+            &patches,
+            &coverage.excluded,
+            &coverage.skipped,
+        )?;
         let answer = ask(
             include_str!("prompt.md"),
             &data,

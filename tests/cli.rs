@@ -1828,3 +1828,78 @@ fn related_does_not_confuse_callbacks_or_qualified_calls_with_recursion() {
         assert!(prompt.get("context").is_none(), "{prompt}");
     }
 }
+
+#[test]
+fn skips_generated_files_by_default_and_supports_include_generated() {
+    let repo = Repo::new();
+    repo.answer(json!([]));
+    fs::create_dir_all(repo.0.path().join("src")).unwrap();
+    fs::create_dir_all(repo.0.path().join("frontend")).unwrap();
+    repo.write("src/app.rs", "fn run() -> u32 { 1 }\n");
+    repo.write("frontend/openapi.json", "{}\n");
+    repo.write("Cargo.lock", "version = 1\n");
+    repo.commit();
+
+    repo.write("src/app.rs", "fn run() -> u32 { 2 }\n");
+    repo.write("frontend/openapi.json", &"x".repeat(270_000));
+    repo.write("Cargo.lock", "version = 2\n");
+    repo.commit();
+
+    let out = repo.run(&["--base", "HEAD^"], 0);
+    assert_eq!(out["status"], "complete");
+    assert_eq!(out["coverage"]["reviewed"], json!(["src/app.rs"]));
+    assert_eq!(
+        out["coverage"]["skipped"]["frontend/openapi.json"],
+        "generated file"
+    );
+    assert_eq!(out["coverage"]["skipped"]["Cargo.lock"], "generated file");
+    let patches = repo.prompt()["patches"].as_object().unwrap().clone();
+    assert_eq!(patches.len(), 1);
+    assert!(patches.contains_key("src/app.rs"));
+
+    let oversized = repo.run(&["--base", "HEAD^", "--include-generated"], 2);
+    assert_eq!(oversized["status"], "error");
+    assert!(
+        oversized["error"]
+            .as_str()
+            .unwrap()
+            .contains("--path or --exclude")
+    );
+}
+
+#[test]
+fn path_and_exclude_slice_a_multi_directory_diff() {
+    let repo = Repo::new();
+    repo.answer(json!([]));
+    fs::create_dir_all(repo.0.path().join("backend")).unwrap();
+    fs::create_dir_all(repo.0.path().join("frontend")).unwrap();
+    repo.write("backend/a.rs", "fn a() -> u32 { 1 }\n");
+    repo.write("frontend/b.ts", "export const b = 1;\n");
+    repo.commit();
+
+    repo.write("backend/a.rs", "fn a() -> u32 { 2 }\n");
+    repo.write("frontend/b.ts", "export const b = 2;\n");
+    repo.commit();
+
+    let only_backend = repo.run(&["--base", "HEAD^", "--path", "backend/"], 0);
+    assert_eq!(only_backend["status"], "complete");
+    assert_eq!(
+        only_backend["coverage"]["reviewed"],
+        json!(["backend/a.rs"])
+    );
+    assert_eq!(
+        only_backend["coverage"]["skipped"]["frontend/b.ts"],
+        "outside --path"
+    );
+
+    let without_frontend = repo.run(&["--base", "HEAD^", "--exclude", "./frontend"], 0);
+    assert_eq!(without_frontend["status"], "complete");
+    assert_eq!(
+        without_frontend["coverage"]["reviewed"],
+        json!(["backend/a.rs"])
+    );
+    assert_eq!(
+        without_frontend["coverage"]["skipped"]["frontend/b.ts"],
+        "excluded by --exclude"
+    );
+}
